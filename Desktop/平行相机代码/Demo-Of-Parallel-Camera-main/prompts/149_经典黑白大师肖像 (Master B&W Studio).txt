@@ -1,0 +1,1 @@
+[CONTAINER: FINE ART PHOTOGRAPHY] A high-end, iconic black and white studio close-up portrait. Capture a raw, honest, and hyper-realistic image of the person in the reference image. {glasses_description} should be sharp. Use "Rembrandt Lighting" to sculpt the face against a solid grey or black background. High contrast, sharp focus, film grain texture.

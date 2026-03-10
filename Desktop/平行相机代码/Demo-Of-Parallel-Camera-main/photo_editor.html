@@ -1,0 +1,1220 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <title>AI 图片编辑器 - 多模型多风格</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 15px;
+            overflow-x: hidden;
+        }
+
+        .container {
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            width: 100%;
+            max-width: 100%;
+            padding: 20px;
+            margin: 0 auto;
+        }
+
+        h1 {
+            text-align: center;
+            color: #333;
+            margin-bottom: 20px;
+            font-size: 1.8em;
+        }
+
+        .server-info {
+            background: #e3f2fd;
+            padding: 10px;
+            border-radius: 8px;
+            margin-bottom: 15px;
+            font-size: 12px;
+            text-align: center;
+            color: #1976d2;
+        }
+
+        .status-indicator {
+            display: inline-block;
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            margin-right: 5px;
+        }
+
+        .status-indicator.online {
+            background: #4caf50;
+            box-shadow: 0 0 8px #4caf50;
+        }
+
+        .status-indicator.offline {
+            background: #f44336;
+        }
+
+        .camera-section {
+            margin-bottom: 20px;
+            position: relative;
+        }
+
+        #video {
+            width: 100%;
+            max-height: 60vh;
+            border-radius: 10px;
+            background: #000;
+            display: none;
+            object-fit: cover;
+        }
+
+        #canvas {
+            display: none;
+        }
+
+        .preview-image {
+            width: 100%;
+            max-height: 60vh;
+            border-radius: 10px;
+            margin-bottom: 15px;
+            display: none;
+            object-fit: contain;
+            background: #000;
+        }
+
+        .camera-controls {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 10;
+            display: none;
+        }
+
+        .camera-controls.active {
+            display: flex;
+            gap: 15px;
+        }
+
+        .camera-btn {
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+            background: white;
+            border: 4px solid #667eea;
+            font-size: 24px;
+            cursor: pointer;
+            transition: all 0.3s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            user-select: none;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.3);
+        }
+
+        .camera-btn:active {
+            transform: scale(0.9);
+        }
+
+        .camera-btn.capture {
+            border-color: #4caf50;
+        }
+
+        .button-group {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+
+        button {
+            flex: 1;
+            padding: 15px 20px;
+            border: none;
+            border-radius: 10px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+            touch-action: manipulation;
+        }
+
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        button:active:not(:disabled) {
+            transform: scale(0.95);
+        }
+
+        .btn-primary {
+            background: #667eea;
+            color: white;
+        }
+
+        .btn-primary:hover:not(:disabled) {
+            background: #5568d3;
+        }
+
+        .btn-secondary {
+            background: #e0e0e0;
+            color: #333;
+        }
+
+        .btn-secondary:hover:not(:disabled) {
+            background: #d0d0d0;
+        }
+
+        .btn-success {
+            background: #4caf50;
+            color: white;
+        }
+
+        .btn-success:hover:not(:disabled) {
+            background: #45a049;
+        }
+
+        .btn-full {
+            width: 100%;
+        }
+
+        .error-message {
+            background: #ffebee;
+            color: #c62828;
+            padding: 12px;
+            border-radius: 8px;
+            margin-bottom: 15px;
+            display: none;
+            text-align: center;
+            font-size: 14px;
+        }
+
+        /* 模型选择器样式 */
+        .model-selector {
+            margin-bottom: 20px;
+        }
+
+        .model-selector label {
+            display: block;
+            margin-bottom: 10px;
+            color: #333;
+            font-weight: 600;
+        }
+
+        .model-selector select {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 14px;
+            background: white;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .model-selector select:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .prompt-section {
+            margin-bottom: 20px;
+        }
+
+        .prompt-section label {
+            display: block;
+            margin-bottom: 10px;
+            color: #333;
+            font-weight: 600;
+        }
+
+        .prompt-selector {
+            margin-bottom: 15px;
+        }
+
+        .prompt-tabs {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-bottom: 10px;
+        }
+
+        .prompt-tab {
+            padding: 8px 16px;
+            background: #f5f5f5;
+            border-radius: 20px;
+            font-size: 14px;
+            cursor: pointer;
+            transition: all 0.3s;
+            white-space: nowrap;
+        }
+
+        .prompt-tab:hover {
+            background: #e0e0e0;
+        }
+
+        .prompt-tab.active {
+            background: #667eea;
+            color: white;
+        }
+
+        .prompt-preview {
+            padding: 12px;
+            background: #f0f4ff;
+            border-radius: 8px;
+            margin-bottom: 10px;
+            font-size: 14px;
+            color: #5568d3;
+            display: none;
+        }
+
+        .prompt-preview.show {
+            display: block;
+        }
+
+        textarea {
+            width: 100%;
+            min-height: 100px;
+            padding: 12px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 14px;
+            font-family: inherit;
+            resize: vertical;
+            display: none;
+        }
+
+        textarea.show {
+            display: block;
+        }
+
+        textarea:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        /* 进度条样式 */
+        .progress-container {
+            display: none;
+            margin: 20px 0;
+        }
+
+        .progress-container.show {
+            display: block;
+        }
+
+        .progress-bar {
+            width: 100%;
+            height: 30px;
+            background: #e0e0e0;
+            border-radius: 15px;
+            overflow: hidden;
+            position: relative;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #667eea 0%, #764ba2 100%);
+            transition: width 0.3s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+        .progress-text {
+            text-align: center;
+            margin-top: 8px;
+            color: #666;
+            font-size: 14px;
+        }
+
+        /* 轮播图样式 */
+        .carousel-container {
+            display: none;
+            margin: 20px 0;
+            position: relative;
+        }
+
+        .carousel-container.show {
+            display: block;
+        }
+
+        .carousel-wrapper {
+            position: relative;
+            overflow: hidden;
+            border-radius: 10px;
+            background: #000;
+        }
+
+        .carousel-slides {
+            display: flex;
+            transition: transform 0.3s ease;
+        }
+
+        .carousel-slide {
+            min-width: 100%;
+            position: relative;
+        }
+
+        .carousel-slide img {
+            width: 100%;
+            height: auto;
+            display: block;
+        }
+
+        .carousel-info {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background: linear-gradient(to top, rgba(0,0,0,0.8), transparent);
+            color: white;
+            padding: 20px;
+        }
+
+        .carousel-prompt {
+            font-size: 14px;
+            margin-bottom: 5px;
+            font-weight: 600;
+        }
+
+        .carousel-nav {
+            position: absolute;
+            top: 50%;
+            transform: translateY(-50%);
+            background: rgba(255,255,255,0.8);
+            border: none;
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            font-size: 20px;
+            cursor: pointer;
+            z-index: 10;
+            transition: all 0.3s;
+        }
+
+        .carousel-nav:hover {
+            background: white;
+        }
+
+        .carousel-nav.prev {
+            left: 10px;
+        }
+
+        .carousel-nav.next {
+            right: 10px;
+        }
+
+        .carousel-indicators {
+            display: flex;
+            justify-content: center;
+            gap: 8px;
+            margin-top: 15px;
+        }
+
+        .carousel-indicator {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: #e0e0e0;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .carousel-indicator.active {
+            background: #667eea;
+            width: 30px;
+            border-radius: 5px;
+        }
+
+        .result-section {
+            display: none;
+            margin-top: 30px;
+            padding-top: 20px;
+            border-top: 2px solid #e0e0e0;
+        }
+
+        .result-title {
+            text-align: center;
+            color: #4caf50;
+            margin-bottom: 20px;
+            font-size: 1.5em;
+        }
+
+        .loading-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.8);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+        }
+
+        .loading-content {
+            text-align: center;
+            color: white;
+        }
+
+        .spinner {
+            width: 60px;
+            height: 60px;
+            margin: 0 auto 20px;
+            position: relative;
+        }
+
+        .spinner-ring {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            border: 3px solid transparent;
+            border-top-color: white;
+            border-radius: 50%;
+            animation: spin 1.5s linear infinite;
+        }
+
+        .spinner-ring:nth-child(2) {
+            animation-delay: 0.3s;
+        }
+
+        .spinner-ring:nth-child(3) {
+            animation-delay: 0.6s;
+        }
+
+        @keyframes spin {
+            0% {
+                transform: rotate(0deg);
+            }
+            100% {
+                transform: rotate(360deg);
+            }
+        }
+
+        .loading-text {
+            font-size: 18px;
+            font-weight: 600;
+            margin-bottom: 8px;
+        }
+
+        .loading-subtext {
+            font-size: 14px;
+            opacity: 0.8;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎨 AI 图片编辑器</h1>
+        
+        <div class="server-info">
+            <span class="status-indicator offline" id="statusIndicator"></span>
+            <span id="serverStatus">正在连接服务器...</span>
+        </div>
+
+        <div class="error-message" id="errorMessage"></div>
+
+        <div class="camera-section">
+            <video id="video" autoplay playsinline></video>
+            <div class="camera-controls" id="cameraControls">
+                <div class="camera-btn capture" id="capturePhoto">📷</div>
+            </div>
+            <canvas id="canvas"></canvas>
+            <img id="capturedImage" class="preview-image" alt="拍摄的照片">
+        </div>
+
+        <div class="button-group" id="actionButtons" style="display: none;">
+            <button class="btn-secondary" id="retakeBtn">🔄 重拍</button>
+        </div>
+
+        <!-- 模型选择器 -->
+        <div class="model-selector">
+            <label>🤖 选择AI模型：</label>
+            <select id="modelSelect">
+                <option value="">正在加载模型...</option>
+            </select>
+        </div>
+
+        <div class="prompt-section">
+            <label>✨ 选择编辑效果：</label>
+            
+            <div class="prompt-selector">
+                <div class="prompt-tabs" id="promptTabs">
+                    <div class="prompt-tab random" data-type="random">🎲 随机惊喜</div>
+                    <div class="prompt-tab custom active" data-type="custom">✍️ 自定义</div>
+                    <!-- 预设提示词将动态加载到这里 -->
+                </div>
+            </div>
+
+            <div class="prompt-preview" id="promptPreview">
+                <!-- 预设提示词预览 -->
+            </div>
+
+            <textarea id="promptText" class="show" placeholder="输入你的编辑想法，例如：给猫咪戴上一顶帽子..."></textarea>
+        </div>
+
+        <div class="button-group">
+            <button class="btn-success btn-full" id="editBtn" disabled>🎨 生成5种风格</button>
+        </div>
+
+        <!-- 进度条 -->
+        <div class="progress-container" id="progressContainer">
+            <div class="progress-bar">
+                <div class="progress-fill" id="progressFill">0%</div>
+            </div>
+            <div class="progress-text" id="progressText">准备中...</div>
+        </div>
+
+        <!-- 结果区域 -->
+        <div class="result-section" id="resultSection">
+            <h2 class="result-title">✅ 生成结果</h2>
+            
+            <!-- 轮播图 -->
+            <div class="carousel-container show" id="carouselContainer">
+                <div class="carousel-wrapper">
+                    <div class="carousel-slides" id="carouselSlides">
+                        <!-- 动态生成 -->
+                    </div>
+                    <button class="carousel-nav prev" id="prevBtn">‹</button>
+                    <button class="carousel-nav next" id="nextBtn">›</button>
+                </div>
+                <div class="carousel-indicators" id="carouselIndicators">
+                    <!-- 动态生成 -->
+                </div>
+            </div>
+
+            <div class="button-group">
+                <button class="btn-primary" id="downloadCurrentBtn">💾 下载当前</button>
+                <button class="btn-primary" id="downloadAllBtn">📦 下载全部</button>
+            </div>
+            <div class="button-group">
+                <button class="btn-secondary btn-full" id="resetBtn">🔄 重新开始</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="loading-overlay" id="loadingOverlay">
+        <div class="loading-content">
+            <div class="spinner">
+                <div class="spinner-ring"></div>
+                <div class="spinner-ring"></div>
+                <div class="spinner-ring"></div>
+            </div>
+            <div class="loading-text">AI 正在生成图片...</div>
+            <div class="loading-subtext" id="loadingSubtext">请稍候，这可能需要一些时间</div>
+        </div>
+    </div>
+
+    <script>
+        // 配置
+        const API_BASE_URL = window.location.origin;
+        
+        // DOM 元素
+        const video = document.getElementById('video');
+        const canvas = document.getElementById('canvas');
+        const capturedImage = document.getElementById('capturedImage');
+        const capturePhoto = document.getElementById('capturePhoto');
+        const cameraControls = document.getElementById('cameraControls');
+        const actionButtons = document.getElementById('actionButtons');
+        const retakeBtn = document.getElementById('retakeBtn');
+        const editBtn = document.getElementById('editBtn');
+        const modelSelect = document.getElementById('modelSelect');
+        const promptText = document.getElementById('promptText');
+        const loadingOverlay = document.getElementById('loadingOverlay');
+        const loadingSubtext = document.getElementById('loadingSubtext');
+        const progressContainer = document.getElementById('progressContainer');
+        const progressFill = document.getElementById('progressFill');
+        const progressText = document.getElementById('progressText');
+        const resultSection = document.getElementById('resultSection');
+        const carouselContainer = document.getElementById('carouselContainer');
+        const carouselSlides = document.getElementById('carouselSlides');
+        const carouselIndicators = document.getElementById('carouselIndicators');
+        const prevBtn = document.getElementById('prevBtn');
+        const nextBtn = document.getElementById('nextBtn');
+        const downloadCurrentBtn = document.getElementById('downloadCurrentBtn');
+        const downloadAllBtn = document.getElementById('downloadAllBtn');
+        const resetBtn = document.getElementById('resetBtn');
+        const errorMessage = document.getElementById('errorMessage');
+        const serverStatus = document.getElementById('serverStatus');
+        const statusIndicator = document.getElementById('statusIndicator');
+        const promptTabs = document.getElementById('promptTabs');
+        const promptPreview = document.getElementById('promptPreview');
+
+        let stream = null;
+        let capturedBlob = null;
+        let presetPrompts = [];
+        let availableModels = [];
+        let currentPromptType = 'custom';
+        let currentPromptContent = '';
+        let currentSlideIndex = 0;
+        let generatedResults = [];
+
+        // 检测设备类型
+        const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
+        
+        console.log('设备类型:', isMobile ? '移动设备' : '桌面设备');
+        console.log('API 地址:', API_BASE_URL);
+
+        // 显示错误信息
+        function showError(message) {
+            console.error('错误:', message);
+            errorMessage.textContent = message;
+            errorMessage.style.display = 'block';
+            setTimeout(() => {
+                errorMessage.style.display = 'none';
+            }, 5000);
+        }
+
+        // 停止相机流
+        function stopCamera() {
+            if (stream) {
+                stream.getTracks().forEach(track => {
+                    track.stop();
+                    console.log('相机轨道已停止:', track.label);
+                });
+                stream = null;
+            }
+        }
+
+        // 自动启动相机
+        async function autoStartCamera() {
+            console.log('正在启动相机...');
+            
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                showError('您的浏览器不支持相机访问');
+                return;
+            }
+            
+            try {
+                const constraints = {
+                    video: {
+                        facingMode: isMobile ? 'environment' : 'user',
+                        width: { ideal: 1920 },
+                        height: { ideal: 1080 }
+                    },
+                    audio: false
+                };
+
+                console.log('相机约束:', constraints);
+                
+                stream = await navigator.mediaDevices.getUserMedia(constraints);
+                console.log('相机已启动');
+                
+                video.srcObject = stream;
+                video.style.display = 'block';
+                cameraControls.classList.add('active');
+                capturedImage.style.display = 'none';
+                actionButtons.style.display = 'none';
+                
+                video.onloadedmetadata = () => {
+                    console.log('视频元数据已加载:', video.videoWidth, 'x', video.videoHeight);
+                };
+                
+            } catch (err) {
+                console.error('相机访问错误:', err);
+                let errorMsg = '无法访问相机';
+                
+                if (err.name === 'NotAllowedError') {
+                    errorMsg = '相机权限被拒绝，请在设置中允许访问相机';
+                } else if (err.name === 'NotFoundError') {
+                    errorMsg = '未找到摄像头设备';
+                } else if (err.name === 'NotReadableError') {
+                    errorMsg = '相机正被其他应用使用';
+                }
+                
+                showError(errorMsg);
+            }
+        }
+
+        // 检查服务器连接
+        async function checkServerConnection() {
+            try {
+                const response = await fetch(`${API_BASE_URL}/health`, {
+                    method: 'GET',
+                    headers: {
+                        'Accept': 'application/json',
+                    }
+                });
+                
+                if (response.ok) {
+                    serverStatus.textContent = '服务器已连接';
+                    statusIndicator.classList.remove('offline');
+                    statusIndicator.classList.add('online');
+                    return true;
+                } else {
+                    throw new Error('服务器响应异常');
+                }
+            } catch (error) {
+                console.error('服务器连接失败:', error);
+                serverStatus.textContent = '服务器连接失败，请检查网络';
+                statusIndicator.classList.remove('online');
+                statusIndicator.classList.add('offline');
+                return false;
+            }
+        }
+
+        // 加载可用模型列表
+        async function loadModels() {
+            try {
+                console.log('正在加载模型列表...');
+                const response = await fetch(`${API_BASE_URL}/models`);
+                
+                if (!response.ok) {
+                    throw new Error('加载模型失败');
+                }
+                
+                const data = await response.json();
+                availableModels = data.models || [];
+                
+                console.log('加载了', availableModels.length, '个模型');
+                
+                // 渲染模型选择器
+                modelSelect.innerHTML = '';
+                availableModels.forEach((model, index) => {
+                    const option = document.createElement('option');
+                    option.value = model;
+                    option.textContent = model;
+                    if (index === 2) { // 默认选择第3个模型
+                        option.selected = true;
+                    }
+                    modelSelect.appendChild(option);
+                });
+                
+            } catch (error) {
+                console.error('加载模型失败:', error);
+                modelSelect.innerHTML = '<option value="">加载失败</option>';
+            }
+        }
+
+        // 加载预设提示词列表
+        async function loadPrompts() {
+            try {
+                console.log('正在加载预设提示词...');
+                const response = await fetch(`${API_BASE_URL}/prompts`);
+                
+                if (!response.ok) {
+                    throw new Error('加载提示词失败');
+                }
+                
+                const data = await response.json();
+                presetPrompts = data.prompts || [];
+                
+                console.log('加载了', presetPrompts.length, '个预设提示词');
+                
+                // 渲染提示词标签
+                renderPromptTabs();
+                
+            } catch (error) {
+                console.error('加载提示词失败:', error);
+            }
+        }
+
+        // 渲染提示词标签
+        function renderPromptTabs() {
+            // 保存现有的静态标签 (随机和自定义)
+            const staticTabs = Array.from(promptTabs.querySelectorAll('.prompt-tab.random, .prompt-tab.custom'));
+
+            promptTabs.innerHTML = '';
+
+            // 先放回静态标签
+            staticTabs.forEach(tab => promptTabs.appendChild(tab));
+
+            // 再添加动态加载的预设
+            presetPrompts.forEach(prompt => {
+                const tab = document.createElement('div');
+                tab.className = 'prompt-tab';
+                tab.textContent = prompt.name;
+                tab.dataset.type = 'preset';
+                tab.dataset.name = prompt.name;
+                tab.dataset.content = prompt.content;
+
+                tab.addEventListener('click', function() {
+                    selectPromptTab(this);
+                });
+
+                promptTabs.appendChild(tab);
+            });
+        }
+
+        // 选择提示词标签
+        // 修改 selectPromptTab 函数
+        function selectPromptTab(tab) {
+            document.querySelectorAll('.prompt-tab').forEach(t => {
+                t.classList.remove('active');
+            });
+
+            tab.classList.add('active');
+
+            const type = tab.dataset.type;
+
+            if (type === 'custom') {
+                currentPromptType = 'custom';
+                currentPromptContent = '';
+                promptPreview.classList.remove('show');
+                promptText.classList.add('show');
+                promptText.value = '';
+                promptText.placeholder = "输入你的编辑想法，例如：给猫咪戴上一顶帽子...";
+                promptText.focus();
+            }
+            else if (type === 'random') {
+                // 新增随机逻辑
+                currentPromptType = 'random';
+                currentPromptContent = '';
+                promptPreview.textContent = '🎲 AI 将从预设库中随机选择5种不同的风格';
+                promptPreview.classList.add('show');
+                promptText.classList.remove('show');
+            }
+            else {
+                // 预设逻辑
+                currentPromptType = 'preset';
+                currentPromptContent = tab.dataset.content;
+                promptPreview.textContent = '✨ ' + currentPromptContent;
+                promptPreview.classList.add('show');
+                promptText.classList.remove('show');
+            }
+
+            console.log('选择模式:', type);
+        }
+
+        // 更新进度条
+        function updateProgress(percent, text) {
+            progressFill.style.width = percent + '%';
+            progressFill.textContent = percent + '%';
+            progressText.textContent = text;
+        }
+
+        // 渲染轮播图
+        function renderCarousel(results) {
+            carouselSlides.innerHTML = '';
+            carouselIndicators.innerHTML = '';
+            
+            results.forEach((result, index) => {
+                // 创建幻灯片
+                const slide = document.createElement('div');
+                slide.className = 'carousel-slide';
+                
+                const img = document.createElement('img');
+                if (result.image_base64) {
+                    img.src = 'data:image/png;base64,' + result.image_base64;
+                } else if (result.image_url) {
+                    img.src = result.image_url;
+                }
+                img.alt = `编辑结果 ${index + 1}`;
+                
+                const info = document.createElement('div');
+                info.className = 'carousel-info';
+                info.innerHTML = `
+                    <div class="carousel-prompt">${result.prompt_name}</div>
+                    <div style="font-size: 12px; opacity: 0.8;">${index + 1} / ${results.length}</div>
+                `;
+                
+                slide.appendChild(img);
+                slide.appendChild(info);
+                carouselSlides.appendChild(slide);
+                
+                // 创建指示器
+                const indicator = document.createElement('div');
+                indicator.className = 'carousel-indicator';
+                if (index === 0) {
+                    indicator.classList.add('active');
+                }
+                indicator.addEventListener('click', () => goToSlide(index));
+                carouselIndicators.appendChild(indicator);
+            });
+            
+            currentSlideIndex = 0;
+        }
+
+        // 切换到指定幻灯片
+        function goToSlide(index) {
+            if (index < 0) index = generatedResults.length - 1;
+            if (index >= generatedResults.length) index = 0;
+            
+            currentSlideIndex = index;
+            
+            const offset = -100 * index;
+            carouselSlides.style.transform = `translateX(${offset}%)`;
+            
+            // 更新指示器
+            document.querySelectorAll('.carousel-indicator').forEach((indicator, i) => {
+                if (i === index) {
+                    indicator.classList.add('active');
+                } else {
+                    indicator.classList.remove('active');
+                }
+            });
+        }
+
+        // 上一张
+        prevBtn.addEventListener('click', () => {
+            goToSlide(currentSlideIndex - 1);
+        });
+
+        // 下一张
+        nextBtn.addEventListener('click', () => {
+            goToSlide(currentSlideIndex + 1);
+        });
+
+        // 拍照
+        capturePhoto.addEventListener('click', () => {
+            console.log('拍照中...');
+            
+            if (!video.videoWidth || !video.videoHeight) {
+                showError('相机未就绪，请稍候重试');
+                return;
+            }
+            
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(video, 0, 0);
+            
+            console.log('画布尺寸:', canvas.width, 'x', canvas.height);
+            
+            canvas.toBlob((blob) => {
+                if (!blob) {
+                    showError('照片生成失败');
+                    return;
+                }
+                
+                console.log('照片 Blob 大小:', (blob.size / 1024).toFixed(2), 'KB');
+                capturedBlob = blob;
+                
+                const imageUrl = URL.createObjectURL(blob);
+                capturedImage.src = imageUrl;
+                capturedImage.style.display = 'block';
+                
+                video.style.display = 'none';
+                cameraControls.classList.remove('active');
+                actionButtons.style.display = 'flex';
+                editBtn.disabled = false;
+                
+                stopCamera();
+                
+            }, 'image/jpeg', 0.92);
+        });
+
+        // 重拍
+        retakeBtn.addEventListener('click', () => {
+            console.log('重拍');
+            capturedImage.style.display = 'none';
+            actionButtons.style.display = 'none';
+            editBtn.disabled = true;
+            capturedBlob = null;
+            resultSection.style.display = 'none';
+            progressContainer.classList.remove('show');
+            
+            autoStartCamera();
+        });
+
+        // 编辑图片 - 生成多张
+        editBtn.addEventListener('click', async () => {
+            if (!capturedBlob) {
+                showError('请先拍照或选择图片');
+                return;
+            }
+
+            const selectedModel = modelSelect.value;
+            if (!selectedModel) {
+                showError('请选择一个AI模型');
+                return;
+            }
+
+            console.log('开始生成5张图片，使用模型:', selectedModel);
+            
+            // 显示进度
+            progressContainer.classList.add('show');
+            updateProgress(0, '准备中...');
+            loadingOverlay.style.display = 'flex';
+
+            const formData = new FormData();
+            formData.append('image', capturedBlob, 'photo.jpg');
+            formData.append('model', selectedModel);
+
+            // === 新增/修改逻辑开始 ===
+            if (currentPromptType === 'random') {
+                // 随机模式
+                formData.append('mode', 'random');
+                console.log('模式: 随机');
+            } else {
+                // 自定义或特定预设模式
+                formData.append('mode', 'specific');
+
+                // 确定提示词内容
+                let promptToSend = '';
+                if (currentPromptType === 'custom') {
+                    promptToSend = promptText.value.trim();
+                } else {
+                    promptToSend = currentPromptContent;
+                }
+
+                if (!promptToSend) {
+                    showError('请输入或选择提示词');
+                    progressContainer.classList.remove('show');
+                    loadingOverlay.style.display = 'none';
+                    return;
+                }
+                formData.append('prompt', promptToSend);
+                console.log('模式: 指定, 内容:', promptToSend);
+            }
+
+            try {
+                console.log('发送请求到:', `${API_BASE_URL}/edit_multi`);
+                
+                const response = await fetch(`${API_BASE_URL}/edit_multi`, {
+                    method: 'POST',
+                    body: formData,
+                });
+
+                console.log('响应状态:', response.status);
+
+                if (!response.ok) {
+                    const errorText = await response.text();
+                    console.error('服务器错误响应:', errorText);
+                    throw new Error(`生成失败 (${response.status}): ${errorText}`);
+                }
+
+                const data = await response.json();
+                console.log('生成成功，响应数据:', data);
+                
+                if (data.error) {
+                    throw new Error(data.error);
+                }
+
+                if (!data.results || data.results.length === 0) {
+                    throw new Error('服务器未返回结果');
+                }
+
+                // 过滤掉失败的结果
+                generatedResults = data.results.filter(r => !r.error);
+                
+                if (generatedResults.length === 0) {
+                    throw new Error('所有图片生成都失败了');
+                }
+
+                console.log('成功生成', generatedResults.length, '张图片');
+
+                // 模拟进度
+                updateProgress(20, '正在处理第1张...');
+                await new Promise(resolve => setTimeout(resolve, 200));
+                updateProgress(40, '正在处理第2张...');
+                await new Promise(resolve => setTimeout(resolve, 200));
+                updateProgress(60, '正在处理第3张...');
+                await new Promise(resolve => setTimeout(resolve, 200));
+                updateProgress(80, '正在处理第4张...');
+                await new Promise(resolve => setTimeout(resolve, 200));
+                updateProgress(100, '完成!');
+
+                // 渲染轮播图
+                renderCarousel(generatedResults);
+
+                // 显示结果
+                resultSection.style.display = 'block';
+                
+                // 滚动到结果
+                setTimeout(() => {
+                    resultSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }, 300);
+                
+            } catch (err) {
+                console.error('生成失败:', err);
+                showError('生成失败: ' + err.message);
+                progressContainer.classList.remove('show');
+            } finally {
+                loadingOverlay.style.display = 'none';
+            }
+        });
+
+        // 下载当前图片
+        downloadCurrentBtn.addEventListener('click', () => {
+            console.log('下载当前图片');
+            const currentResult = generatedResults[currentSlideIndex];
+            const link = document.createElement('a');
+            
+            if (currentResult.image_base64) {
+                link.href = 'data:image/png;base64,' + currentResult.image_base64;
+            } else if (currentResult.image_url) {
+                link.href = currentResult.image_url;
+            }
+            
+            link.download = `ai_${currentResult.prompt_name}_${Date.now()}.png`;
+            link.click();
+        });
+
+        // 下载全部图片
+        downloadAllBtn.addEventListener('click', async () => {
+            console.log('下载全部图片');
+            
+            for (let i = 0; i < generatedResults.length; i++) {
+                const result = generatedResults[i];
+                const link = document.createElement('a');
+                
+                if (result.image_base64) {
+                    link.href = 'data:image/png;base64,' + result.image_base64;
+                } else if (result.image_url) {
+                    link.href = result.image_url;
+                }
+                
+                link.download = `ai_${result.prompt_name}_${Date.now()}_${i+1}.png`;
+                link.click();
+                
+                // 延迟避免浏览器阻止多次下载
+                await new Promise(resolve => setTimeout(resolve, 300));
+            }
+        });
+
+        // 重新开始
+        resetBtn.addEventListener('click', () => {
+            console.log('重新开始');
+            location.reload();
+        });
+
+        // 自定义标签点击事件
+        document.querySelector('.prompt-tab.custom').addEventListener('click', function() {
+            selectPromptTab(this);
+        });
+
+        // 在 script 底部，其他事件绑定附近添加
+        document.querySelector('.prompt-tab.random').addEventListener('click', function() {
+            selectPromptTab(this);
+        });
+
+        // 页面卸载时停止相机
+        window.addEventListener('beforeunload', () => {
+            stopCamera();
+        });
+
+        // 监听页面可见性变化
+        document.addEventListener('visibilitychange', () => {
+            if (document.hidden && stream) {
+                console.log('页面隐藏，停止相机');
+                stopCamera();
+            }
+        });
+
+        // 初始化
+        checkServerConnection();
+        loadModels();
+        loadPrompts();
+        autoStartCamera();
+        setInterval(checkServerConnection, 30000);
+    </script>
+</body>
+</html>

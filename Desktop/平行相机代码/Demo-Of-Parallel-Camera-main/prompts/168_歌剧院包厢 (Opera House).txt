@@ -1,0 +1,1 @@
+[CONTAINER: HIGH SOCIETY PORTRAIT] A luxurious portrait taken from a private balcony box in a grand opera house. The person in the reference image wears {luxury_evening_wear}. {glasses_description} adds sophistication. Light the face with dim, warm ambient light to separate them from the dark theater background. Background features red velvet curtains and gold railings.

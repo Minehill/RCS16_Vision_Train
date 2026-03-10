@@ -1,0 +1,1 @@
+[CONTAINER: PROFESSION PORTRAIT] A professional commercial portrait of a gourmet pastry chef. The person in the reference image wears a pristine white chef's coat. They hold a plate with a high-end dessert. {glasses_description} looks professional. Background is a blurred commercial kitchen. Use crisp studio lighting with a rim light to separate the subject from the background.

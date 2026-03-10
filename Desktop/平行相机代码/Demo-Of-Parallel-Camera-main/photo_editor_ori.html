@@ -1,0 +1,1019 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <title>AI 图片编辑器</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 15px;
+            overflow-x: hidden;
+        }
+
+        .container {
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            width: 100%;
+            max-width: 100%;
+            padding: 20px;
+            margin: 0 auto;
+        }
+
+        h1 {
+            text-align: center;
+            color: #333;
+            margin-bottom: 20px;
+            font-size: 1.8em;
+        }
+
+        .server-info {
+            background: #e3f2fd;
+            padding: 10px;
+            border-radius: 8px;
+            margin-bottom: 15px;
+            font-size: 12px;
+            text-align: center;
+            color: #1976d2;
+        }
+
+        .camera-section {
+            margin-bottom: 20px;
+            position: relative;
+        }
+
+
+        #video {
+            width: 100%;
+            max-height: 60vh;
+            border-radius: 10px;
+            background: #000;
+            display: none;
+            object-fit: cover;
+        }
+
+        #canvas {
+            display: none;
+        }
+
+        .preview-image {
+            width: 100%;
+            max-height: 60vh;
+            border-radius: 10px;
+            margin-bottom: 15px;
+            display: none;
+            object-fit: contain;
+            background: #000;
+        }
+
+        .camera-controls {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 10;
+            display: none;
+        }
+
+        .camera-controls.active {
+            display: flex;
+            gap: 15px;
+        }
+
+        .camera-btn {
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+            background: white;
+            border: 4px solid #667eea;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px;
+        }
+
+        .camera-btn:active {
+            transform: scale(0.95);
+        }
+
+        .camera-btn.capture {
+            border-width: 6px;
+        }
+
+        .button-group {
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+            flex-wrap: wrap;
+            margin-bottom: 15px;
+        }
+
+        button {
+            padding: 14px 24px;
+            font-size: 16px;
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            font-weight: 600;
+            touch-action: manipulation;
+            min-height: 48px;
+            flex: 1;
+            min-width: 120px;
+        }
+
+        button:active {
+            transform: scale(0.98);
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .btn-secondary {
+            background: #f0f0f0;
+            color: #333;
+        }
+
+        .btn-success {
+            background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%);
+            color: white;
+        }
+
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none !important;
+        }
+
+        .btn-full {
+            width: 100%;
+            flex: none;
+        }
+
+        .prompt-section {
+            margin-bottom: 15px;
+        }
+
+        .prompt-selector {
+            margin-bottom: 15px;
+        }
+
+        /* .prompt-tabs {
+            display: flex;
+            gap: 8px;
+            overflow-x: auto;
+            padding: 10px 0;
+            margin-bottom: 10px;
+            scrollbar-width: thin;
+            scrollbar-color: #667eea #f0f0f0;
+        } */
+
+        .prompt-tabs {
+            display: flex;
+            flex-wrap: wrap;          /* 【核心修改】允许标签自动换行 */
+            gap: 8px;                 /* 标签之间的间距 */
+            padding: 10px 0;
+            margin-bottom: 10px;
+            
+            /* 【核心修改】设定高度限制 */
+            /* 估算：每个标签高约40px，间距8px，3行大约需要 135px 左右 */
+            max-height: 135px;        
+            
+            /* 当内容超过3行时，显示垂直滚动条 */
+            overflow-y: auto;         
+            
+            /* 移除之前的横向滚动相关代码 */
+            /* overflow-x: auto; (已移除) */
+            
+            /* 美化垂直滚动条 */
+            scrollbar-width: thin;
+            scrollbar-color: #667eea #f0f0f0;
+        }
+
+        .prompt-tabs::-webkit-scrollbar {
+            height: 6px;
+        }
+
+        .prompt-tabs::-webkit-scrollbar-track {
+            background: #f0f0f0;
+            border-radius: 3px;
+        }
+
+        .prompt-tabs::-webkit-scrollbar-thumb {
+            background: #667eea;
+            border-radius: 3px;
+        }
+
+        .prompt-tab {
+            flex-shrink: 0;
+            padding: 8px 16px;
+            background: #f5f5f5;
+            border: 2px solid #e0e0e0;
+            border-radius: 20px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-size: 14px;
+            white-space: nowrap;
+            user-select: none;
+        }
+
+        .prompt-tab:active {
+            transform: scale(0.98);
+        }
+
+        .prompt-tab.active {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border-color: #667eea;
+        }
+
+        .prompt-tab.custom {
+            background: #fff;
+            border-color: #667eea;
+            border-style: dashed;
+        }
+
+        .prompt-preview {
+            background: #f9f9f9;
+            padding: 10px;
+            border-radius: 8px;
+            font-size: 13px;
+            color: #666;
+            margin-bottom: 10px;
+            min-height: 40px;
+            display: none;
+        }
+
+        .prompt-preview.show {
+            display: block;
+        }
+
+        /* LZT: 随机按钮样式 */
+        .prompt-tab.random {
+            background: #fff;
+            border-color: #ed8936; /* 橙色边框 */
+            color: #c05621;        /* 深橙色文字 */
+            border-style: dashed;
+        }
+
+        .prompt-tab.random:active {
+            background: #fefcbf;   /* 点击变淡黄 */
+            transform: scale(0.95);
+        }
+
+        textarea {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #e0e0e0;
+            border-radius: 10px;
+            font-size: 16px;
+            font-family: inherit;
+            resize: vertical;
+            min-height: 80px;
+            transition: border-color 0.3s ease;
+            display: none;
+        }
+
+        textarea.show {
+            display: block;
+        }
+
+        textarea:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 600;
+            color: #333;
+            font-size: 14px;
+        }
+
+        .loading-overlay {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.9);
+            z-index: 1000;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .loading-content {
+            text-align: center;
+            color: white;
+            padding: 20px;
+        }
+
+        .spinner {
+            width: 80px;
+            height: 80px;
+            margin: 0 auto 20px;
+            position: relative;
+        }
+
+        .spinner-ring {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            border: 4px solid transparent;
+            border-top-color: #667eea;
+            border-radius: 50%;
+            animation: spin 1.5s linear infinite;
+        }
+
+        .spinner-ring:nth-child(2) {
+            border-top-color: #764ba2;
+            animation-delay: -0.5s;
+        }
+
+        .spinner-ring:nth-child(3) {
+            border-top-color: #38ef7d;
+            animation-delay: -1s;
+        }
+
+        @keyframes spin {
+            to {
+                transform: rotate(360deg);
+            }
+        }
+
+        .loading-text {
+            font-size: 18px;
+            font-weight: 600;
+            margin-bottom: 10px;
+        }
+
+        .loading-subtext {
+            font-size: 14px;
+            opacity: 0.8;
+        }
+
+        .result-section {
+            display: none;
+            margin-top: 20px;
+            padding-top: 20px;
+            border-top: 2px solid #f0f0f0;
+        }
+
+        .result-title {
+            font-size: 1.3em;
+            color: #333;
+            margin-bottom: 15px;
+            text-align: center;
+        }
+
+        .error-message {
+            background: #fee;
+            color: #c33;
+            padding: 12px;
+            border-radius: 8px;
+            margin-bottom: 15px;
+            display: none;
+            font-size: 14px;
+        }
+
+        .file-input-wrapper {
+            position: relative;
+            overflow: hidden;
+            display: inline-block;
+            flex: 1;
+            min-width: 120px;
+        }
+
+        .file-input-wrapper input[type=file] {
+            position: absolute;
+            left: -9999px;
+        }
+
+        .file-input-wrapper button {
+            width: 100%;
+        }
+
+        .status-indicator {
+            display: inline-block;
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            margin-right: 5px;
+        }
+
+        .status-indicator.online {
+            background: #4caf50;
+        }
+
+        .status-indicator.offline {
+            background: #f44336;
+        }
+
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>📸 AI 图片编辑器</h1>
+
+        <div class="server-info">
+            <span class="status-indicator offline" id="statusIndicator"></span>
+            <span id="serverStatus">正在连接服务器...</span>
+        </div>
+
+        <div class="error-message" id="errorMessage"></div>
+
+        <div class="camera-section">
+            <video id="video" autoplay playsinline></video>
+            <div class="camera-controls" id="cameraControls">
+                <div class="camera-btn capture" id="capturePhoto">📷</div>
+            </div>
+            <canvas id="canvas"></canvas>
+            <img id="capturedImage" class="preview-image" alt="拍摄的照片">
+        </div>
+
+        <div class="button-group">
+            <button class="btn-primary" id="startCamera">📷 开启相机</button>
+            <div class="file-input-wrapper">
+                <button class="btn-secondary">📁 选择图片</button>
+                <input type="file" id="fileInput" accept="image/*">
+            </div>
+            <div class="file-input-wrapper">
+                <button class="btn-success">📸 拍照上传</button>
+                <input type="file" id="cameraInput" accept="image/*" capture="environment">
+            </div>
+        </div>
+
+        <div class="button-group" id="actionButtons" style="display: none;">
+            <button class="btn-secondary" id="retakeBtn">🔄 重新选择</button>
+        </div>
+
+        <div class="prompt-section">
+            <label>✨ 选择编辑效果：</label>
+            
+            <div class="prompt-selector">
+                <div class="prompt-tabs" id="promptTabs">
+                    <div class="prompt-tab custom active" data-type="custom">✍️ 自定义</div>
+                    <!-- 预设提示词将动态加载到这里 -->
+                </div>
+            </div>
+
+            <div class="prompt-preview" id="promptPreview">
+                <!-- 预设提示词预览 -->
+            </div>
+
+            <textarea id="promptText" class="show" placeholder="输入你的编辑想法，例如：给猫咪戴上一顶帽子..."></textarea>
+        </div>
+
+        <div class="button-group">
+            <button class="btn-success btn-full" id="editBtn" disabled>🎨 开始 AI 编辑</button>
+        </div>
+
+        <div class="result-section" id="resultSection">
+            <h2 class="result-title">✅ 编辑结果</h2>
+            <img id="resultImage" class="preview-image" style="display: block;" alt="编辑后的照片">
+            <div class="button-group">
+                <button class="btn-primary" id="downloadBtn">💾 下载图片</button>
+                <button class="btn-secondary" id="resetBtn">🔄 重新开始</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="loading-overlay" id="loadingOverlay">
+        <div class="loading-content">
+            <div class="spinner">
+                <div class="spinner-ring"></div>
+                <div class="spinner-ring"></div>
+                <div class="spinner-ring"></div>
+            </div>
+            <div class="loading-text">AI 正在编辑图片...</div>
+            <div class="loading-subtext">请稍候，这可能需要几秒钟</div>
+        </div>
+    </div>
+
+    <script>
+        // 配置
+        const API_BASE_URL = window.location.origin;
+        
+        // DOM 元素
+        const video = document.getElementById('video');
+        const canvas = document.getElementById('canvas');
+        const capturedImage = document.getElementById('capturedImage');
+        const startCameraBtn = document.getElementById('startCamera');
+        const capturePhoto = document.getElementById('capturePhoto');
+        const cameraControls = document.getElementById('cameraControls');
+        const actionButtons = document.getElementById('actionButtons');
+        const retakeBtn = document.getElementById('retakeBtn');
+        const editBtn = document.getElementById('editBtn');
+        const promptText = document.getElementById('promptText');
+        const loadingOverlay = document.getElementById('loadingOverlay');
+        const resultSection = document.getElementById('resultSection');
+        const resultImage = document.getElementById('resultImage');
+        const downloadBtn = document.getElementById('downloadBtn');
+        const resetBtn = document.getElementById('resetBtn');
+        const fileInput = document.getElementById('fileInput');
+        const cameraInput = document.getElementById('cameraInput');
+        const errorMessage = document.getElementById('errorMessage');
+        const serverStatus = document.getElementById('serverStatus');
+        const statusIndicator = document.getElementById('statusIndicator');
+        const promptTabs = document.getElementById('promptTabs');
+        const promptPreview = document.getElementById('promptPreview');
+
+        let stream = null;
+        let capturedBlob = null;
+        let presetPrompts = []; // 存储预设提示词
+        let currentPromptType = 'custom'; // 当前选择的提示词类型
+        let currentPromptContent = ''; // 当前提示词内容
+
+        // 检测设备类型
+        const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
+        
+        console.log('设备类型:', isMobile ? '移动设备' : '桌面设备');
+        console.log('API 地址:', API_BASE_URL);
+
+        // 检查服务器连接
+        async function checkServerConnection() {
+            try {
+                const response = await fetch(`${API_BASE_URL}/health`, {
+                    method: 'GET',
+                    headers: {
+                        'Accept': 'application/json',
+                    }
+                });
+                
+                if (response.ok) {
+                    serverStatus.textContent = '服务器已连接';
+                    statusIndicator.classList.remove('offline');
+                    statusIndicator.classList.add('online');
+                    return true;
+                } else {
+                    throw new Error('服务器响应异常');
+                }
+            } catch (error) {
+                console.error('服务器连接失败:', error);
+                serverStatus.textContent = '服务器连接失败，请检查网络';
+                statusIndicator.classList.remove('online');
+                statusIndicator.classList.add('offline');
+                return false;
+            }
+        }
+
+        // 加载预设提示词列表
+        async function loadPrompts() {
+            try {
+                console.log('正在加载预设提示词...');
+                const response = await fetch(`${API_BASE_URL}/prompts`);
+                
+                if (!response.ok) {
+                    throw new Error('加载提示词失败');
+                }
+                
+                const data = await response.json();
+                presetPrompts = data.prompts || [];
+                
+                console.log('加载了', presetPrompts.length, '个预设提示词');
+                
+                // 渲染提示词标签
+                renderPromptTabs();
+                
+            } catch (error) {
+                console.error('加载提示词失败:', error);
+                // 即使加载失败也不影响使用，用户可以自定义输入
+            }
+        }
+
+        // 渲染提示词标签
+        function renderPromptTabs() {
+            // 清空现有标签（保留"自定义"按钮）
+            const customTab = promptTabs.querySelector('.prompt-tab.custom');
+            promptTabs.innerHTML = '';
+            promptTabs.appendChild(customTab);
+            
+            // 添加预设提示词标签
+            presetPrompts.forEach(prompt => {
+                const tab = document.createElement('div');
+                tab.className = 'prompt-tab';
+                tab.textContent = prompt.name;
+                tab.dataset.type = 'preset';
+                tab.dataset.content = prompt.content;
+                tab.dataset.name = prompt.name;
+                
+                tab.addEventListener('click', () => selectPromptTab(tab));
+                
+                promptTabs.appendChild(tab);
+            });
+            
+            console.log('渲染了', presetPrompts.length, '个提示词标签');
+        }
+
+        // 渲染提示词标签（修改版）
+        function renderPromptTabs() {
+            const promptTabs = document.getElementById('promptTabs');
+            
+            // 1. 获取"自定义"标签（这是原本就有的）
+            const customTab = promptTabs.querySelector('.prompt-tab.custom');
+            
+            // 2. 清空容器
+            promptTabs.innerHTML = '';
+            
+            // 3. 重新把"自定义"放回去
+            promptTabs.appendChild(customTab);
+            
+            // --- 新增：添加"随机"按钮 ---
+            const randomTab = document.createElement('div');
+            randomTab.className = 'prompt-tab random';
+            randomTab.innerHTML = '🎲 随机灵感'; // 加个骰子图标
+            randomTab.addEventListener('click', pickRandomPrompt); // 绑定随机函数
+            promptTabs.appendChild(randomTab);
+            // -------------------------
+
+            // 4. 循环添加所有的预设提示词
+            presetPrompts.forEach(prompt => {
+                const tab = document.createElement('div');
+                tab.className = 'prompt-tab';
+                tab.textContent = prompt.name;
+                tab.dataset.type = 'preset';
+                tab.dataset.content = prompt.content; // 存储提示词内容
+                tab.dataset.name = prompt.name;       // 存储名字用于查找
+                
+                tab.addEventListener('click', () => selectPromptTab(tab));
+                
+                promptTabs.appendChild(tab);
+            });
+            
+            console.log('渲染了', presetPrompts.length, '个提示词标签');
+        }
+
+        // --- 新增：随机选择逻辑 ---
+        function pickRandomPrompt() {
+            if (!presetPrompts || presetPrompts.length === 0) {
+                alert('还没有加载到任何预设提示词哦！');
+                return;
+            }
+
+            // 1. 生成一个随机索引 (0 到 数组长度-1)
+            const randomIndex = Math.floor(Math.random() * presetPrompts.length);
+            const randomPrompt = presetPrompts[randomIndex];
+            
+            console.log('随机选中了:', randomPrompt.name);
+
+            // 2. 在界面上找到这个标签并模拟点击
+            // 我们通过 dataset.name 来查找对应的 DOM 元素
+            const tabs = document.querySelectorAll('.prompt-tab[data-type="preset"]');
+            // 将 NodeList 转为数组查找
+            const targetTab = Array.from(tabs).find(t => t.dataset.name === randomPrompt.name);
+
+            if (targetTab) {
+                // 触发选中逻辑（高亮标签、填充文本）
+                selectPromptTab(targetTab);
+                
+                // 3. (可选) 自动滚动到那个标签，防止它在屏幕外面
+                targetTab.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+            }
+        }
+        
+        // 选择提示词标签
+        function selectPromptTab(tab) {
+            // 移除所有active状态
+            document.querySelectorAll('.prompt-tab').forEach(t => {
+                t.classList.remove('active');
+            });
+            
+            // 激活当前标签
+            tab.classList.add('active');
+            
+            const type = tab.dataset.type;
+            
+            if (type === 'custom') {
+                // 自定义输入
+                currentPromptType = 'custom';
+                currentPromptContent = '';
+                promptPreview.classList.remove('show');
+                promptText.classList.add('show');
+                promptText.value = '';
+                promptText.focus();
+            } else {
+                // 预设提示词
+                currentPromptType = 'preset';
+                currentPromptContent = tab.dataset.content;
+                promptPreview.textContent = '✨ ' + currentPromptContent;
+                promptPreview.classList.add('show');
+                promptText.classList.remove('show');
+            }
+            
+            console.log('选择提示词:', type === 'custom' ? '自定义' : tab.dataset.name);
+        }
+
+        // 自定义标签点击事件
+        document.querySelector('.prompt-tab.custom').addEventListener('click', function() {
+            selectPromptTab(this);
+        });
+
+        // 初始化检查
+        checkServerConnection();
+        loadPrompts(); // 加载预设提示词
+        setInterval(checkServerConnection, 30000); // 每30秒检查一次
+
+        // 显示错误信息
+        function showError(message) {
+            console.error('错误:', message);
+            errorMessage.textContent = message;
+            errorMessage.style.display = 'block';
+            setTimeout(() => {
+                errorMessage.style.display = 'none';
+            }, 5000);
+        }
+
+        // 停止相机流
+        function stopCamera() {
+            if (stream) {
+                stream.getTracks().forEach(track => {
+                    track.stop();
+                    console.log('相机轨道已停止:', track.label);
+                });
+                stream = null;
+            }
+        }
+
+        // 开启相机
+        startCameraBtn.addEventListener('click', async () => {
+            try {
+                console.log('正在请求相机权限...');
+                
+                // 移动端优先使用后置摄像头
+                const constraints = {
+                    video: {
+                        facingMode: isMobile ? { ideal: 'environment' } : 'user',
+                        width: { ideal: 1920 },
+                        height: { ideal: 1080 }
+                    },
+                    audio: false
+                };
+
+                console.log('相机约束:', constraints);
+                
+                stream = await navigator.mediaDevices.getUserMedia(constraints);
+                console.log('相机已启动');
+                
+                video.srcObject = stream;
+                video.style.display = 'block';
+                cameraControls.classList.add('active');
+                startCameraBtn.style.display = 'none';
+                capturedImage.style.display = 'none';
+                actionButtons.style.display = 'none';
+                
+                // 等待视频加载
+                video.onloadedmetadata = () => {
+                    console.log('视频元数据已加载:', video.videoWidth, 'x', video.videoHeight);
+                };
+                
+            } catch (err) {
+                console.error('相机访问错误:', err);
+                let errorMsg = '无法访问相机';
+                
+                if (err.name === 'NotAllowedError') {
+                    errorMsg = '相机权限被拒绝，请在设置中允许访问相机';
+                } else if (err.name === 'NotFoundError') {
+                    errorMsg = '未找到摄像头设备';
+                } else if (err.name === 'NotReadableError') {
+                    errorMsg = '相机正被其他应用使用';
+                }
+                
+                showError(errorMsg);
+            }
+        });
+
+        // 拍照
+        capturePhoto.addEventListener('click', () => {
+            console.log('拍照中...');
+            
+            if (!video.videoWidth || !video.videoHeight) {
+                showError('相机未就绪，请稍候重试');
+                return;
+            }
+            
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(video, 0, 0);
+            
+            console.log('画布尺寸:', canvas.width, 'x', canvas.height);
+            
+            canvas.toBlob((blob) => {
+                if (!blob) {
+                    showError('照片生成失败');
+                    return;
+                }
+                
+                console.log('照片 Blob 大小:', (blob.size / 1024).toFixed(2), 'KB');
+                capturedBlob = blob;
+                
+                const imageUrl = URL.createObjectURL(blob);
+                capturedImage.src = imageUrl;
+                capturedImage.style.display = 'block';
+                
+                video.style.display = 'none';
+                cameraControls.classList.remove('active');
+                actionButtons.style.display = 'flex';
+                editBtn.disabled = false;
+                
+                // 停止相机
+                stopCamera();
+                
+            }, 'image/jpeg', 0.92);
+        });
+
+        // 文件选择
+        fileInput.addEventListener('change', handleFileSelect);
+        cameraInput.addEventListener('change', handleFileSelect);
+        
+        function handleFileSelect(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+            
+            console.log('选择的文件:', file.name, file.type, (file.size / 1024).toFixed(2) + 'KB');
+            
+            if (!file.type.startsWith('image/')) {
+                showError('请选择图片文件');
+                return;
+            }
+            
+            const reader = new FileReader();
+            reader.onload = (event) => {
+                const img = new Image();
+                img.onload = () => {
+                    // 压缩大图片
+                    const maxSize = 2048;
+                    let width = img.width;
+                    let height = img.height;
+                    
+                    if (width > maxSize || height > maxSize) {
+                        if (width > height) {
+                            height = (height / width) * maxSize;
+                            width = maxSize;
+                        } else {
+                            width = (width / height) * maxSize;
+                            height = maxSize;
+                        }
+                    }
+                    
+                    canvas.width = width;
+                    canvas.height = height;
+                    const ctx = canvas.getContext('2d');
+                    ctx.drawImage(img, 0, 0, width, height);
+                    
+                    canvas.toBlob((blob) => {
+                        console.log('压缩后 Blob 大小:', (blob.size / 1024).toFixed(2), 'KB');
+                        capturedBlob = blob;
+                        capturedImage.src = URL.createObjectURL(blob);
+                        capturedImage.style.display = 'block';
+                        
+                        video.style.display = 'none';
+                        cameraControls.classList.remove('active');
+                        startCameraBtn.style.display = 'none';
+                        actionButtons.style.display = 'flex';
+                        editBtn.disabled = false;
+                        
+                        stopCamera();
+                    }, 'image/jpeg', 0.92);
+                };
+                img.src = event.target.result;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        // 重拍/重新选择
+        retakeBtn.addEventListener('click', () => {
+            console.log('重置界面');
+            capturedImage.style.display = 'none';
+            actionButtons.style.display = 'none';
+            startCameraBtn.style.display = 'inline-block';
+            editBtn.disabled = true;
+            capturedBlob = null;
+            resultSection.style.display = 'none';
+            fileInput.value = '';
+        });
+
+        // 编辑图片
+        editBtn.addEventListener('click', async () => {
+            if (!capturedBlob) {
+                showError('请先拍照或选择图片');
+                return;
+            }
+
+            // 获取提示词
+            let prompt = '';
+            if (currentPromptType === 'custom') {
+                prompt = promptText.value.trim();
+            } else {
+                prompt = currentPromptContent;
+            }
+            
+            if (!prompt) {
+                showError('请选择或输入编辑提示词');
+                return;
+            }
+
+            console.log('开始编辑，提示词:', prompt);
+            loadingOverlay.style.display = 'flex';
+
+            const formData = new FormData();
+            formData.append('image', capturedBlob, 'photo.jpg');
+            formData.append('prompt', prompt);
+
+            try {
+                console.log('发送请求到:', `${API_BASE_URL}/edit`);
+                
+                const response = await fetch(`${API_BASE_URL}/edit`, {
+                    method: 'POST',
+                    body: formData,
+                });
+
+                console.log('响应状态:', response.status);
+
+                if (!response.ok) {
+                    const errorText = await response.text();
+                    console.error('服务器错误响应:', errorText);
+                    throw new Error(`编辑失败 (${response.status}): ${errorText}`);
+                }
+
+                const data = await response.json();
+                console.log('编辑成功，响应数据:', data);
+                
+                if (data.error) {
+                    throw new Error(data.error);
+                }
+
+                // 显示结果
+                if (data.image_url) {
+                    console.log('使用 URL:', data.image_url);
+                    resultImage.src = data.image_url;
+                } else if (data.image_base64) {
+                    console.log('使用 Base64 数据');
+                    resultImage.src = 'data:image/png;base64,' + data.image_base64;
+                } else {
+                    throw new Error('服务器未返回图片数据');
+                }
+                
+                resultSection.style.display = 'block';
+                
+                // 滚动到结果
+                setTimeout(() => {
+                    resultSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }, 300);
+                
+            } catch (err) {
+                console.error('编辑失败:', err);
+                showError('编辑失败: ' + err.message);
+            } finally {
+                loadingOverlay.style.display = 'none';
+            }
+        });
+
+        // 下载图片
+        downloadBtn.addEventListener('click', () => {
+            console.log('下载图片');
+            const link = document.createElement('a');
+            link.href = resultImage.src;
+            link.download = 'ai_edited_' + Date.now() + '.png';
+            link.click();
+        });
+
+        // 重新开始
+        resetBtn.addEventListener('click', () => {
+            console.log('重新开始');
+            location.reload();
+        });
+
+        // 页面卸载时停止相机
+        window.addEventListener('beforeunload', () => {
+            stopCamera();
+        });
+
+        // 监听页面可见性变化
+        document.addEventListener('visibilitychange', () => {
+            if (document.hidden && stream) {
+                console.log('页面隐藏，停止相机');
+                stopCamera();
+            }
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,1 @@
+[CONTAINER: MOVIE STILL] An epic wide-angle portrait taken in a vast desert sand dune landscape. The person in the reference image wears {desert_nomad_outfit} (layered linen, scarf). {glasses_description} reflects the horizon. Use soft sunset light hitting the face from the side to highlight texture. Background is endless golden dunes and a gradient sky.
